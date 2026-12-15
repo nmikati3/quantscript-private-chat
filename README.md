@@ -1,17 +1,15 @@
-# QuantScript - A zero-config, local, ChatGPT alternative that works even on 8GB laptops.
+# QuantScript - A zero-config, local, chat app with Deep Research that works even on 8GB laptops.
 
-No config needed, the app automatically scales to your hardware and chooses the best model out of the Gemma 4 suite, that will work privately and locally on your laptop, starting from 8GB RAM.
+No config needed, the app automatically scales to your hardware and chooses the best model out of the Gemma 4 suite, that will work privately and locally on your laptop, starting from 8GB RAM. Deep Research (in a lighter version) is available on laptops from 16GB RAM.
 
-Great for private day-to-day chats, for brainstorming business ideas without anybody watching, analyzing sensitive documents, asking for feedback on your resume etc.
-
-**Only tested for macOS Silicon (M1-M4) so far, versions compatible with other OS in progress**.
+**Only tested for macOS Silicon (M1-M4) so far**.
 
 [https://github.com/user-attachments/assets/4da50680-bcb2-4de5-bf5b-5ff9e6aaf701](https://github.com/user-attachments/assets/4da50680-bcb2-4de5-bf5b-5ff9e6aaf701)
 
 ## Features
 
 - **Zero-config**: download the app and open it, and you're good to go: it will automatically choose the best model for your hardware and will work directly without any actions needed on your end.
-- **Private, local-first**: the app only communicates with the outside world when using web search or deep research. The user has full control on whether to use these features or not. All inference, search, and storage happens on your laptop. **No accounts, no cloud, no telemetry.** The app does not phone home.
+- **Private, local-first**: the app only communicates with the outside world when using web search or deep research. The user has full control on whether to use these features or not. All inference, search, and storage happens on your laptop. **No accounts, no cloud, no telemetry.**
 - **Works on 8GB RAM**: the app works on laptops with low memory, starting at 8GB RAM, on macOS.
 - **Deep Research - Lite** (from 16GB RAM): the app can run a lighter version of Deep Research even with a lightweight gemma4 model.
 
