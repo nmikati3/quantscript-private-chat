@@ -3,31 +3,23 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
-# Bundle identifier used by the Tauri desktop app. The OS-specific application
-# data directory is derived from this so browser mode (uvicorn) and the desktop
-# app resolve to the *same* location and share conversation history.
+# Bundle identifier used by the Tauri desktop app. The application data
+# directory is derived from this so browser mode (uvicorn) and the desktop app
+# resolve to the *same* location and share conversation history.
 APP_IDENTIFIER = "com.quantscript.desktop"
 
 
 def app_data_dir() -> Path:
     """Return the per-user application data directory for QuantScript.
 
-    Mirrors Tauri's ``app_data_dir()`` conventions so the browser backend and
-    the packaged desktop app agree on one location:
+    Apple Silicon macOS only. Matches Tauri's ``app_data_dir()`` so the browser
+    backend and the packaged desktop app agree on one location:
 
-    - macOS:   ~/Library/Application Support/com.quantscript.desktop
-    - Windows: %APPDATA%/com.quantscript.desktop
-    - Linux:   $XDG_DATA_HOME/com.quantscript.desktop (or ~/.local/share/...)
+    ~/Library/Application Support/com.quantscript.desktop
     """
-    if sys.platform == "darwin":
-        base = Path.home() / "Library" / "Application Support"
-    elif sys.platform.startswith("win"):
-        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-    else:
-        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    base = Path.home() / "Library" / "Application Support"
     return (base / APP_IDENTIFIER).resolve()
 
 

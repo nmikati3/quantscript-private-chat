@@ -77,7 +77,7 @@ hidden_imports = (
     ]
 )
 
-# Native shared libraries (.dylib / .so / .dll) that are loaded via ctypes at
+# Native shared libraries (.dylib / .so) that are loaded via ctypes at
 # runtime — collect_submodules does NOT pick these up.
 native_binaries = (
     collect_dynamic_libs("llama_cpp")

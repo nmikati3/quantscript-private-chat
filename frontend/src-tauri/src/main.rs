@@ -1,5 +1,3 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use std::fs;
@@ -158,33 +156,7 @@ fn target_triple() -> Option<&'static str> {
     Some("aarch64-apple-darwin")
 }
 
-#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
-fn target_triple() -> Option<&'static str> {
-    Some("x86_64-apple-darwin")
-}
-
-#[cfg(all(target_os = "windows", target_arch = "x86_64"))]
-fn target_triple() -> Option<&'static str> {
-    Some("x86_64-pc-windows-msvc")
-}
-
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn target_triple() -> Option<&'static str> {
-    Some("x86_64-unknown-linux-gnu")
-}
-
-#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
-fn target_triple() -> Option<&'static str> {
-    Some("aarch64-unknown-linux-gnu")
-}
-
-#[cfg(not(any(
-    all(target_os = "macos", target_arch = "aarch64"),
-    all(target_os = "macos", target_arch = "x86_64"),
-    all(target_os = "windows", target_arch = "x86_64"),
-    all(target_os = "linux", target_arch = "x86_64"),
-    all(target_os = "linux", target_arch = "aarch64"),
-)))]
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
 fn target_triple() -> Option<&'static str> {
     None
 }
@@ -193,10 +165,6 @@ fn sidecar_name_candidates() -> Vec<String> {
     let mut names = vec![String::from("quantscript-backend")];
     if let Some(triple) = target_triple() {
         names.push(format!("quantscript-backend-{triple}"));
-    }
-    if cfg!(windows) {
-        let with_exe: Vec<String> = names.iter().map(|name| format!("{name}.exe")).collect();
-        names.extend(with_exe);
     }
     names
 }
@@ -309,33 +277,25 @@ fn build_python_backend_command(app: &AppHandle, port: u16) -> Result<Command, S
 
 #[cfg(debug_assertions)]
 fn resolve_python_executable() -> Result<String, String> {
-    #[cfg(target_os = "windows")]
-    {
-        return Ok(String::from("python"));
-    }
+    let mut candidates: Vec<String> = vec![
+        String::from("/opt/homebrew/opt/python@3.14/bin/python3"),
+        String::from("/opt/homebrew/bin/python3"),
+        String::from("/usr/local/bin/python3"),
+        String::from("/usr/bin/python3"),
+        String::from("python3"),
+    ];
+    candidates.dedup();
 
-    #[cfg(not(target_os = "windows"))]
-    {
-        let mut candidates: Vec<String> = vec![
-            String::from("/opt/homebrew/opt/python@3.14/bin/python3"),
-            String::from("/opt/homebrew/bin/python3"),
-            String::from("/usr/local/bin/python3"),
-            String::from("/usr/bin/python3"),
-            String::from("python3"),
-        ];
-        candidates.dedup();
-
-        for candidate in &candidates {
-            if candidate.contains('/') {
-                if Path::new(candidate).exists() {
-                    return Ok(candidate.clone());
-                }
-                continue;
+    for candidate in &candidates {
+        if candidate.contains('/') {
+            if Path::new(candidate).exists() {
+                return Ok(candidate.clone());
             }
-            return Ok(candidate.clone());
+            continue;
         }
-        Err(String::from("could not resolve a python3 executable"))
+        return Ok(candidate.clone());
     }
+    Err(String::from("could not resolve a python3 executable"))
 }
 
 fn physical_cpu_count() -> usize {
@@ -383,12 +343,6 @@ fn kill_backend_process(child: &mut Child) {
     }
 
     unsafe { libc::killpg(pgid, libc::SIGKILL); }
-    let _ = child.wait();
-}
-
-#[cfg(not(unix))]
-fn kill_backend_process(child: &mut Child) {
-    let _ = child.kill();
     let _ = child.wait();
 }
 

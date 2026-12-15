@@ -17,11 +17,11 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// `com.apple.macl` is a macOS/SIP-specific extended attribute; there is nothing
-// to strip on Windows or Linux, so this step is a no-op off macOS.
-if (os.platform() !== "darwin") {
-  console.log("strip-build-xattrs: not macOS — skipping (no xattrs to strip).");
-  process.exit(0);
+if (os.platform() !== "darwin" || os.arch() !== "arm64") {
+  console.error(
+    `strip-build-xattrs: QuantScript desktop builds support only macOS Apple Silicon (got ${os.platform()}/${os.arch()})`,
+  );
+  process.exit(1);
 }
 
 const releaseDir = process.env.CARGO_TARGET_DIR

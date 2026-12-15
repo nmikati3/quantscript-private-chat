@@ -40,8 +40,7 @@ def clean_model_env(monkeypatch):
         (8, TIER_LOW),
         (12, TIER_LOW),
         (13.9, TIER_LOW),
-        # A 16 GB box that under-reports (Windows/Linux exclude reserved memory)
-        # still resolves to the mid tier thanks to the 2 GiB tolerance.
+        # 14 GiB is the low edge of the mid tier (16 GiB minus the 2 GiB margin).
         (14, TIER_MID),
         (15.6, TIER_MID),
         (16, TIER_MID),
@@ -176,28 +175,31 @@ def test_env_vars_override_tier(clean_model_env):
     assert cfg["tier"] is TIER_LOW
 
 
-def test_detect_memory_uses_windows_probe(clean_model_env, monkeypatch):
-    """On Windows, detection must come from GlobalMemoryStatusEx, not sysconf."""
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(model_tiers, "_detect_windows_memory_bytes", lambda: 16 * GIB)
-    # Guard against accidentally falling back to the POSIX path on Windows.
+def test_detect_memory_uses_macos_probe(clean_model_env, monkeypatch):
+    """On macOS, detection must come from sysctl, not the sysconf fallback."""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(model_tiers, "_detect_macos_memory_bytes", lambda: 16 * GIB)
     monkeypatch.setattr(
         model_tiers,
         "_detect_posix_memory_bytes",
-        lambda: pytest.fail("should not use the POSIX probe on Windows"),
+        lambda: pytest.fail("should not use the sysconf fallback when sysctl succeeds"),
     )
     assert detect_total_memory_bytes() == 16 * GIB
 
 
-def test_detect_memory_windows_falls_back_to_posix(clean_model_env, monkeypatch):
-    """If the Windows probe fails, detection falls back to the POSIX accounting."""
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(model_tiers, "_detect_windows_memory_bytes", lambda: None)
+def test_detect_memory_macos_falls_back_to_sysconf(clean_model_env, monkeypatch):
+    """If sysctl fails on macOS, detection falls back to sysconf accounting."""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(model_tiers, "_detect_macos_memory_bytes", lambda: None)
     monkeypatch.setattr(model_tiers, "_detect_posix_memory_bytes", lambda: 24 * GIB)
     assert detect_total_memory_bytes() == 24 * GIB
 
 
-def test_detect_memory_uses_posix_probe_on_linux(clean_model_env, monkeypatch):
+def test_detect_memory_unsupported_platform_returns_none(clean_model_env, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(model_tiers, "_detect_posix_memory_bytes", lambda: 8 * GIB)
-    assert detect_total_memory_bytes() == 8 * GIB
+    monkeypatch.setattr(
+        model_tiers,
+        "_detect_posix_memory_bytes",
+        lambda: pytest.fail("should not probe memory off macOS"),
+    )
+    assert detect_total_memory_bytes() is None

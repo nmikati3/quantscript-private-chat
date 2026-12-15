@@ -88,6 +88,26 @@ async function verifyTauriConf() {
   } else {
     ok("backend resources declared in bundle.resources");
   }
+
+  const targets = conf?.bundle?.targets;
+  const targetList = Array.isArray(targets) ? targets : [];
+  const allowedTargets = new Set(["app", "dmg"]);
+  if (targetList.length === 0 || targetList.some((target) => !allowedTargets.has(target))) {
+    fail(`tauri.conf.json: bundle.targets must be only "app" and "dmg" (got ${JSON.stringify(targets)})`);
+  } else {
+    ok(`bundle targets = ${targetList.join(", ")}`);
+  }
+
+  if (conf?.bundle?.windows) {
+    fail("tauri.conf.json: Windows bundle configuration must not be present");
+  }
+  if (conf?.bundle?.linux) {
+    fail("tauri.conf.json: Linux bundle configuration must not be present");
+  }
+  const icons = conf?.bundle?.icon ?? [];
+  if (icons.some((icon) => String(icon).endsWith(".ico"))) {
+    fail("tauri.conf.json: Windows .ico icon must not be bundled");
+  }
 }
 
 async function verifyCapabilities() {

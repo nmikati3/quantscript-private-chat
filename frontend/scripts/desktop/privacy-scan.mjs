@@ -16,32 +16,21 @@ const ownScanRoots = [
   "src-tauri/resources",
 ];
 
-// Packaged bundle outputs — scanned too, but with OS/toolchain-vendored content
+// Packaged bundle outputs — scanned too, but with toolchain-vendored content
 // excluded (see `isVendoredOrPackaged`). The app binary, sidecar, and backend
-// sources here are byte-for-byte the same files already scanned in full above;
-// what's *new* in these dirs is third-party material the bundlers pull in
-// (e.g. linuxdeploy copies the GTK/glib/GnuTLS stack into the AppImage), which
-// is not ours to audit and legitimately contains upstream build paths and TLS
-// test-vector keys.
+// sources here are byte-for-byte the same files already scanned in full above.
 const bundleScanRoots = [
-  // macOS
   "src-tauri/target/release/bundle/macos",
   "src-tauri/target/release/bundle/dmg",
-  // Windows
-  "src-tauri/target/release/bundle/nsis",
-  "src-tauri/target/release/bundle/msi",
-  // Linux
-  "src-tauri/target/release/bundle/deb",
-  "src-tauri/target/release/bundle/appimage",
 ];
 
-// Within bundle outputs only: shared libraries vendored by the OS toolchain and
-// the opaque packaged containers themselves. Their contents are either
-// already-scanned app files or third-party libraries, so scanning them yields
-// only false positives. NOTE: these skips apply *only* to bundle roots — our
-// own Windows sidecar (`binaries/*.exe`) is always scanned in full.
-const vendoredLibPattern = /\.(so|dylib|dll)(\.\d+)*$/i;
-const packagedArtifactPattern = /\.(appimage|deb|rpm|dmg|msi|exe)$/i;
+// Within bundle outputs only: shared libraries vendored by the toolchain and
+// the opaque .dmg itself. Their contents are either already-scanned app files
+// or third-party libraries, so scanning them yields only false positives.
+// NOTE: these skips apply *only* to bundle roots — the sidecar under
+// `binaries/` is always scanned in full.
+const vendoredLibPattern = /\.(so|dylib)(\.\d+)*$/i;
+const packagedArtifactPattern = /\.dmg$/i;
 
 function isVendoredOrPackaged(filePath) {
   const base = path.basename(filePath);
@@ -84,31 +73,21 @@ const secretPatterns = [
   [/\bAIza[0-9A-Za-z_-]{20,}\b/g, "Google API key"],
 ];
 
-// Home-directory path shapes for each desktop OS. A release artifact must never
-// embed the build machine's home path (it would leak a username/layout to every
-// downloader), so we hunt for all three regardless of which OS runs the scan.
+// A release artifact must never embed the build machine's home path.
 const userPathPatterns = [
-  /\/Users\/[A-Za-z0-9_.-]+/g, // macOS
-  /\/home\/[A-Za-z0-9_.-]+/g, // Linux
-  /[A-Za-z]:\\Users\\[A-Za-z0-9_.-]+/g, // Windows
+  /\/Users\/[A-Za-z0-9_.-]+/g,
 ];
 
 function parseAllowedUserRoots() {
   const raw = process.env.QUANTSCRIPT_ALLOWED_EMBEDDED_USER_ROOTS || "";
   const roots = raw
-    // Allow either delimiter so a Windows-style ';' list and a POSIX ':' list
-    // both parse, without splitting a "C:\..." drive letter.
-    .split(/[;\n]/)
+    .split(/[\n]/)
     .flatMap((item) => item.split(path.delimiter))
     .map((item) => item.trim())
     .filter(Boolean);
 
   if (process.env.GITHUB_ACTIONS === "true") {
-    // GitHub-hosted runner home directories, per platform.
-    roots.push("/Users/runner"); // macOS
-    roots.push("/home/runner"); // Linux
-    roots.push("C:\\Users\\runneradmin"); // Windows
-    roots.push("C:\\Users\\runner"); // Windows (fallback)
+    roots.push("/Users/runner");
   }
 
   return new Set(roots);
@@ -124,10 +103,7 @@ function repoRelative(absPath) {
 function redact(value) {
   return value
     .replaceAll(process.env.HOME || "\0", "<HOME>")
-    .replaceAll(process.env.USERPROFILE || "\0", "<HOME>")
     .replace(/\/Users\/[A-Za-z0-9_.-]+/g, "/Users/<user>")
-    .replace(/\/home\/[A-Za-z0-9_.-]+/g, "/home/<user>")
-    .replace(/([A-Za-z]:\\Users\\)[A-Za-z0-9_.-]+/g, "$1<user>")
     .replace(/(sk-|ghp_|gho_|ghu_|ghs_|github_pat_|hf_)[A-Za-z0-9_-]+/g, "$1<redacted>")
     .slice(0, 240);
 }
@@ -156,14 +132,6 @@ async function* walk(root) {
     if (entry.isDirectory()) {
       if (blockedDirNames.has(entry.name)) {
         record(absPath, `blocked generated directory: ${entry.name}`);
-        continue;
-      }
-      // `*.AppDir` is linuxdeploy's intermediate staging tree for the AppImage:
-      // it is full of vendored OS libraries and icon themes, while the only
-      // QuantScript files in it duplicate `resources/` (already scanned) and
-      // the path-scrubbed Rust binary. Skip it to avoid auditing third-party
-      // content we don't control.
-      if (entry.name.endsWith(".AppDir")) {
         continue;
       }
       yield* walk(absPath);

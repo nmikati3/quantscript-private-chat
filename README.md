@@ -2,7 +2,7 @@
 
 No config needed, the app automatically scales to your hardware and chooses the best model out of the Gemma 4 suite, that will work privately and locally on your laptop, starting from 8GB RAM. Deep Research (in a lighter version) is available on laptops from 16GB RAM.
 
-**Only tested for macOS Silicon (M1-M4) so far**.
+**macOS Apple Silicon (M1–M4) only.**
 
 [https://github.com/user-attachments/assets/4da50680-bcb2-4de5-bf5b-5ff9e6aaf701](https://github.com/user-attachments/assets/4da50680-bcb2-4de5-bf5b-5ff9e6aaf701)
 
@@ -17,7 +17,7 @@ No config needed, the app automatically scales to your hardware and chooses the 
 
 QuantScript runs **fully locally** and supports two deployment modes. Both keep all inference and storage on your own machine.
 
-### Option 1 — Desktop app (macOS only for now, other versions in progress)
+### Option 1 — Desktop app (macOS Apple Silicon)
 
 A one-click native app. No Python or terminal required. Download the build from the **[latest release](https://github.com/nmikati3/quantscript-private-chat/releases/latest)**:
 
@@ -29,9 +29,9 @@ A one-click native app. No Python or terminal required. Download the build from 
 
 Every asset ships with a matching `.sha256` checksum so you can verify the download. The build is **`aarch64`** for Apple Silicon Macs (M1–M4).
 
-### Option 2 — Browser mode (any OS, but only tested on macOS so far)
+### Option 2 — Browser mode (macOS Apple Silicon)
 
-Run the local backend yourself and open the web UI in your browser. Only tested on macOS M4 with 24GB RAM and Tahoe 26.5.1.
+Run the local backend yourself and open the web UI in your browser. Tested on macOS M4 with 24GB RAM and Tahoe 26.5.1.
 
 ```bash
 # 1. Backend (serves the local API on 127.0.0.1:8000)
@@ -46,7 +46,7 @@ npm install
 npm run build && npm run preview                     # or `npm run dev` for hot-reload
 ```
 
-The auto-tiering system that scales the model to your hardware is configured for **macOS, Windows and Linux** but has only been tested on macOS. You can still override the model choice via the backend `.env` file (see [Hardware requirements](#hardware-requirements)) if you want to pin a specific model or quant.
+The auto-tiering system that scales the model to your hardware runs on macOS. You can still override the model choice via the backend `.env` file (see [Hardware requirements](#hardware-requirements)) if you want to pin a specific model or quant.
 
 Then open the URL printed by Vite (e.g. `http://localhost:4173`). The first launch downloads the model once; after that it works offline.
 
@@ -59,7 +59,7 @@ Email: [info@quantscript.io](mailto:info@quantscript.io)
 
 ## Hardware requirements
 
-QuantScript runs the model entirely on your own machine through `llama-cpp-python`, so requirements scale with the model. The desktop app **auto-detects your installed memory (RAM) at startup** and picks the largest Gemma 4 variant that fits, so it runs on everything starting from an 8 GB laptop without any configuration. Memory detection is platform-specific: `sysctl hw.memsize` on macOS, `GlobalMemoryStatusEx` on Windows, and `sysconf` on Linux. So tiering is designed to work the same across all three, though **only macOS has been tested so far**. Deep Research - Lite only runs from 16GB onwards.
+QuantScript runs the model entirely on your own machine through `llama-cpp-python`, so requirements scale with the model. The desktop app **auto-detects your installed memory (RAM) at startup** with `sysctl hw.memsize` and picks the largest Gemma 4 variant that fits, so it runs on Apple Silicon Macs starting from 8 GB without any configuration. Deep Research - Lite only runs from 16GB onwards.
 
 
 | Detected memory (RAM) | Model (auto-selected)                       | Context window |
@@ -120,8 +120,7 @@ quantscript-private-chat/
 - Rust stable toolchain (`rustup default stable`)
 - PyInstaller (`pip install pyinstaller`) — installed automatically by the
 desktop build scripts
-- For desktop builds, the per-OS prerequisites listed under
-[Building the desktop app](#building-the-desktop-app)
+- An Apple Silicon Mac on macOS 15.6 or later, for desktop builds
 
 ### Backend (dev server)
 
@@ -145,7 +144,7 @@ Open `http://localhost:5173`. Vite proxies `/api` to the backend at
 
 ## How the desktop app works
 
-Tauri wraps the React frontend in the platform's native webview: **WKWebView** on macOS, **WebView2** (Edge/Chromium) on Windows, and **WebKitGTK** on Linux. **Only the macOS (WKWebView) path is tested so far.**
+Tauri wraps the React frontend in **WKWebView**.
 On launch:
 
 1. The frontend invokes the Rust shell command `start_backend_sidecar`.
@@ -157,15 +156,7 @@ On launch:
 
 ## Where your data lives
 
-All data lives under the OS's per-user application-data directory, in a `com.quantscript.desktop` folder. None of it leaves your machine. The Windows and Linux paths below are listed for reference; **only the macOS location is tested so far**.
-
-
-| OS      | Application-data root                                                                                 |
-| ------- | ----------------------------------------------------------------------------------------------------- |
-| macOS   | `~/Library/Application Support/com.quantscript.desktop/`                                              |
-| Windows | `%APPDATA%\com.quantscript.desktop\` (i.e. `C:\Users\<you>\AppData\Roaming\com.quantscript.desktop\`) |
-| Linux   | `~/.local/share/com.quantscript.desktop/`                                                             |
-
+All data lives under `~/Library/Application Support/com.quantscript.desktop/`. None of it leaves your machine.
 
 Inside that folder:
 

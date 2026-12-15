@@ -11,23 +11,20 @@ const binariesDir = path.join(frontendRoot, "src-tauri", "binaries");
 const specFile = path.join(__dirname, "quantscript-backend.spec");
 const backendDir = path.join(repoRoot, "backend");
 
-function detectTriple() {
-  const arch = os.arch();
-  const plat = os.platform();
-  const archMap = { arm64: "aarch64", x64: "x86_64" };
-  const a = archMap[arch] || arch;
-  if (plat === "darwin") return `${a}-apple-darwin`;
-  if (plat === "win32") return `${a}-pc-windows-msvc`;
-  return `${a}-unknown-linux-gnu`;
+function assertAppleSilicon() {
+  if (os.platform() !== "darwin" || os.arch() !== "arm64") {
+    throw new Error(
+      `QuantScript desktop builds support only macOS Apple Silicon (got ${os.platform()}/${os.arch()})`,
+    );
+  }
 }
 
 function systemPython() {
-  return os.platform() === "win32" ? "python" : "python3";
+  return "python3";
 }
 
 function venvPython() {
-  const bin = os.platform() === "win32" ? "Scripts" : "bin";
-  return path.join(backendDir, "venv", bin, os.platform() === "win32" ? "python.exe" : "python3");
+  return path.join(backendDir, "venv", "bin", "python3");
 }
 
 function run(command, args, opts = {}) {
@@ -84,8 +81,12 @@ async function ensureBackendDeps(python) {
 }
 
 async function main() {
+  assertAppleSilicon();
   const targetArg = process.argv.find((a) => a.startsWith("--target="));
-  const triple = targetArg ? targetArg.replace("--target=", "") : detectTriple();
+  const triple = targetArg ? targetArg.replace("--target=", "") : "aarch64-apple-darwin";
+  if (triple !== "aarch64-apple-darwin") {
+    throw new Error(`Refusing to build sidecar for ${triple}; only aarch64-apple-darwin is supported`);
+  }
   const outputName = `quantscript-backend-${triple}`;
   const python = await ensureVenv();
 
@@ -101,16 +102,12 @@ async function main() {
     env: { ...process.env, QUANTSCRIPT_OUTPUT_NAME: outputName },
   });
 
-  const ext = triple.includes("windows") ? ".exe" : "";
-  const builtBinary = path.join(distDir, outputName + ext);
-  const destBinary = path.join(binariesDir, outputName + ext);
+  const builtBinary = path.join(distDir, outputName);
+  const destBinary = path.join(binariesDir, outputName);
 
   await fs.mkdir(binariesDir, { recursive: true });
   await fs.copyFile(builtBinary, destBinary);
-
-  if (os.platform() !== "win32") {
-    await fs.chmod(destBinary, 0o755);
-  }
+  await fs.chmod(destBinary, 0o755);
 
   console.log(`Sidecar binary ready: ${destBinary}`);
 }

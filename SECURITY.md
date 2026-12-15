@@ -21,7 +21,7 @@ Accordingly, attacks that require an attacker to already have local code executi
 
 ## Code signing & distribution
 
-Code signing is **per-platform** and independent of QuantScript's runtime security model (loopback-only API, sidecar token, CSP). It governs how the OS treats the installer on first launch, not how the app behaves once running.
+Code signing covers the Apple Silicon desktop build and is independent of QuantScript's runtime security model (loopback-only API, sidecar token, CSP). It governs how macOS treats the installer on first launch, not how the app behaves once running.
 
 
 | Platform    | Current posture                                                              | What the user sees                                                                                               |

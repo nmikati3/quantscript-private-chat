@@ -1,25 +1,15 @@
 /**
- * Cross-platform `tauri build` orchestrator.
- *
- * Replaces the macOS-only shell one-liner that previously lived in the
- * `tauri:build` npm script. Doing the orchestration in Node means the exact
- * same release pipeline runs on macOS, Windows and Linux without depending on
- * a POSIX shell, the `env` command, or `$HOME` expansion:
+ * Apple Silicon `tauri build` orchestrator.
  *
  *   1. verify the desktop configuration         (verify-desktop-setup.mjs)
- *   2. clear stale DMGs                          (clean-dmg-artifacts.mjs; no-op off macOS)
+ *   2. clear stale DMGs                          (clean-dmg-artifacts.mjs)
  *   3. scrub the build machine's home path from the compiled binary (RUSTFLAGS)
- *   4. run `tauri build` for the platform's bundle targets
+ *   4. run `tauri build` for the .app and .dmg bundles
  *   5. enforce the release privacy scan          (privacy-scan.mjs)
  *
- * Bundle targets default per platform (override with `--bundles=...`):
- *   macOS   -> app,dmg
- *   Windows -> nsis        (one-click installer .exe; WebView2 auto-installs)
- *   Linux   -> deb,appimage
- *
  * Flags:
- *   --bundles=<list>   comma-separated Tauri bundle targets
- *   --fancy-dmg        macOS only: build the AppleScript DMG layout (CI unset)
+ *   --bundles=<list>   comma-separated Tauri bundle targets (default: app,dmg)
+ *   --fancy-dmg        build the AppleScript DMG layout (CI leaves this unset)
  * Any other args are passed straight through to `tauri build`.
  */
 import os from "node:os";
@@ -32,15 +22,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendRoot = path.resolve(__dirname, "..", "..");
 const require = createRequire(import.meta.url);
 
-const DEFAULT_BUNDLES = {
-  darwin: "app,dmg",
-  win32: "nsis",
-  linux: "deb,appimage",
-};
+if (os.platform() !== "darwin" || os.arch() !== "arm64") {
+  console.error(
+    `QuantScript desktop builds support only macOS Apple Silicon (got ${os.platform()}/${os.arch()})`,
+  );
+  process.exit(1);
+}
 
 const platform = os.platform();
 
-let bundles = DEFAULT_BUNDLES[platform] || "app";
+let bundles = "app,dmg";
 let fancyDmg = false;
 const passthrough = [];
 for (const arg of process.argv.slice(2)) {
@@ -69,23 +60,21 @@ async function main() {
   runNodeScript("clean-dmg-artifacts.mjs");
 
   // 3: privacy — strip the build machine's home directory from any path the
-  // Rust compiler would otherwise bake into the binary. `--remap-path-prefix`
-  // works the same on every platform; os.homedir() yields the right root.
+  // Rust compiler would otherwise bake into the binary.
   const home = os.homedir();
   const remap = `--remap-path-prefix=${home}=`;
   process.env.RUSTFLAGS = [process.env.RUSTFLAGS, remap].filter(Boolean).join(" ");
 
-  // `CI=true` makes Tauri's macOS DMG step use the simple, headless-friendly
-  // layout instead of the flaky Finder/AppleScript one. `--fancy-dmg` opts out
-  // for a polished local DMG. Harmless on Windows/Linux.
+  // `CI=true` makes Tauri's DMG step use the simple, headless-friendly layout
+  // instead of the flaky Finder/AppleScript one. `--fancy-dmg` opts out for a
+  // polished local DMG.
   if (fancyDmg) {
     delete process.env.CI;
   } else {
     process.env.CI = "true";
   }
 
-  // 4: build via the Tauri CLI's Node API (no shell, so no cross-platform
-  // quoting pitfalls). `run` rejects on a non-zero CLI exit.
+  // 4: build via the Tauri CLI's Node API. `run` rejects on a non-zero CLI exit.
   const { run } = require(path.join(frontendRoot, "node_modules", "@tauri-apps", "cli"));
   const buildArgs = ["build", "--bundles", bundles, ...passthrough];
   console.log(`> tauri ${buildArgs.join(" ")} (platform=${platform}, CI=${process.env.CI ?? "unset"})`);
