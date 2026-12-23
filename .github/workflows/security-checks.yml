@@ -22,8 +22,15 @@ jobs:
       - name: Python dependency audit
         run: |
           # CVE-2025-69872: diskcache 5.6.3 (transitive via llama-cpp-python) – no fix
+          # CVE-2026-137940: pillow 13.0.0 ImageMath integer divide/modulo overflow
+          # (GHSA-rr9w-vmjp-9cg9) – no patched release yet (PyPI latest is 13.0.0).
+          # Not exploitable here: the backend only uses PIL via pypdfium2 PDF page
+          # rendering (bitmap.to_pil() -> convert("RGB") -> JPEG); it never decodes
+          # TIFFs or calls ImageMath. Re-check and drop this ignore once pillow
+          # 13.1.0+ ships.
           pip-audit \
-            --ignore-vuln CVE-2025-69872
+            --ignore-vuln CVE-2025-69872 \
+            --ignore-vuln CVE-2026-137940
       - name: Backend tests
         run: python -m pytest tests/ -v
 
